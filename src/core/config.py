@@ -1,4 +1,4 @@
-#Responsible for loading the configuration settings from the .env file and providing them as a Settings object that can be used throughout the application
+#Responsible for loading and validating application settings from environment variables and .env
 
 from pydantic import EmailStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -15,4 +15,12 @@ class Settings(BaseSettings):
     system_admin_password: str
     cors_origins: list[str] = ["*"]
 
-settings = Settings() # type: ignore[call-arg]
+    workshop_timezone: str = "Europe/Warsaw"
+    workshop_open_hour: int = 8
+    workshop_close_hour: int = 16
+    default_appointment_minutes: int = 60
+    cancel_cutoff_hours: int = 24
+    upload_dir: str = "uploads"
+    max_photo_size_mb: int = 5
+
+settings = Settings()  # type: ignore[call-arg]

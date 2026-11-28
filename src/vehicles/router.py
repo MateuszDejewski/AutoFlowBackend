@@ -1,75 +1,91 @@
-#Responsible for routing User endpoints, including employee creation, retrieval, updates, deletion, and status management
+#Responsible for routing Vehicle endpoints, including creation, retrieval, updates, inspection updates, service history, and deletion
 
 import uuid
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.dependencies import AuthenticatedActor, require_roles
+from src.auth.dependencies import AuthenticatedActor, get_current_actor, require_roles
 from src.core.security import ActorRole
 from src.db.session import get_db
-from src.users import service
-from src.users.schemas import (
-    AccountStatusUpdate,
-    CustomerStatusResponse,
-    EmployeeCreateRequest,
-    EmployeeResponse,
-    EmployeeUpdateRequest,
+from src.orders import service as orders_service
+from src.orders.schemas import ServiceOrderResponse
+from src.vehicles import service
+from src.vehicles.schemas import (
+    VehicleCreateRequest,
+    VehicleInspectionUpdateRequest,
+    VehicleResponse,
+    VehicleUpdateRequest,
 )
 
-router = APIRouter(prefix="/api/v1/admin", tags=["Admin Account Management"])
+router = APIRouter(prefix="/api/v1/vehicles", tags=["Vehicles"])
 admin_only = Depends(require_roles(ActorRole.ADMIN))
+staff_roles = require_roles(ActorRole.MECHANIC, ActorRole.MANAGER, ActorRole.ADMIN)
+customer_or_admin = require_roles(ActorRole.CUSTOMER, ActorRole.ADMIN)
 
-@router.post("/employees", response_model=EmployeeResponse, status_code=status.HTTP_201_CREATED, dependencies=[admin_only])
-async def create_employee(payload: EmployeeCreateRequest, db: AsyncSession = Depends(get_db)) -> EmployeeResponse:
-    user = await service.create_employee(db, payload)
-
-    return EmployeeResponse.model_validate(user)
-
-@router.get("/employees", response_model=list[EmployeeResponse], dependencies=[admin_only])
-async def list_employees(db: AsyncSession = Depends(get_db)) -> list[EmployeeResponse]:
-    users = await service.list_employees(db)
-
-    return [EmployeeResponse.model_validate(u) for u in users]
-
-@router.patch("/employees/{user_id}", response_model=EmployeeResponse)
-async def update_employee(user_id: uuid.UUID, payload: EmployeeUpdateRequest, actor: AuthenticatedActor = Depends(require_roles(ActorRole.ADMIN)), db: AsyncSession = Depends(get_db)) -> EmployeeResponse:
-    user = await service.update_employee(
+@router.post("", response_model=VehicleResponse, status_code=status.HTTP_201_CREATED)
+async def create_vehicle(payload: VehicleCreateRequest, actor: AuthenticatedActor = Depends(require_roles(ActorRole.CUSTOMER)), db: AsyncSession = Depends(get_db)) -> VehicleResponse:
+    vehicle = await service.create_vehicle(
         db=db,
-        target_user_id=user_id,
+        customer_id=actor.id,
         payload=payload,
-        acting_admin_id=actor.id,
     )
 
-    return EmployeeResponse.model_validate(user)
+    return VehicleResponse.model_validate(vehicle)
 
-@router.delete("/employees/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_employee(user_id: uuid.UUID, actor: AuthenticatedActor = Depends(require_roles(ActorRole.ADMIN)), db: AsyncSession = Depends(get_db)) -> Response:
-    await service.delete_employee(
+@router.get("", response_model=list[VehicleResponse])
+async def list_vehicles(customer_id: uuid.UUID | None = Query(default=None, description="Optional customer filter for staff"), actor: AuthenticatedActor = Depends(get_current_actor), db: AsyncSession = Depends(get_db)) -> list[VehicleResponse]:
+    vehicles = await service.list_vehicles(
         db=db,
-        target_user_id=user_id,
-        acting_admin_id=actor.id,
+        actor=actor,
+        customer_id=customer_id,
     )
+
+    return [VehicleResponse.model_validate(v) for v in vehicles]
+
+@router.get("/{vehicle_id}", response_model=VehicleResponse)
+async def get_vehicle(vehicle_id: uuid.UUID, actor: AuthenticatedActor = Depends(get_current_actor), db: AsyncSession = Depends(get_db)) -> VehicleResponse:
+    vehicle = await service.get_vehicle(
+        db=db,
+        vehicle_id=vehicle_id,
+        actor=actor,
+    )
+
+    return VehicleResponse.model_validate(vehicle)
+
+@router.get("/{vehicle_id}/orders", response_model=list[ServiceOrderResponse])
+async def list_vehicle_service_history(vehicle_id: uuid.UUID, actor: AuthenticatedActor = Depends(get_current_actor), db: AsyncSession = Depends(get_db)) -> list[ServiceOrderResponse]:
+    orders = await orders_service.list_vehicle_orders(
+        db=db,
+        vehicle_id=vehicle_id,
+        actor=actor,
+    )
+
+    return [ServiceOrderResponse.model_validate(o) for o in orders]
+
+@router.patch("/{vehicle_id}", response_model=VehicleResponse)
+async def update_vehicle(vehicle_id: uuid.UUID, payload: VehicleUpdateRequest, actor: AuthenticatedActor = Depends(customer_or_admin), db: AsyncSession = Depends(get_db)) -> VehicleResponse:
+    vehicle = await service.update_vehicle(
+        db=db,
+        vehicle_id=vehicle_id,
+        actor=actor,
+        payload=payload,
+    )
+
+    return VehicleResponse.model_validate(vehicle)
+
+@router.patch("/{vehicle_id}/inspection", response_model=VehicleResponse)
+async def update_vehicle_inspection(vehicle_id: uuid.UUID, payload: VehicleInspectionUpdateRequest, actor: AuthenticatedActor = Depends(staff_roles), db: AsyncSession = Depends(get_db)) -> VehicleResponse:
+    vehicle = await service.update_vehicle_inspection(
+        db=db,
+        vehicle_id=vehicle_id,
+        payload=payload,
+    )
+
+    return VehicleResponse.model_validate(vehicle)
+
+@router.delete("/{vehicle_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[admin_only])
+async def delete_vehicle(vehicle_id: uuid.UUID, db: AsyncSession = Depends(get_db)) -> Response:
+    await service.delete_vehicle(db, vehicle_id)
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)
-
-@router.patch("/employees/{user_id}/status", response_model=EmployeeResponse)
-async def update_employee_status(user_id: uuid.UUID, payload: AccountStatusUpdate, actor: AuthenticatedActor = Depends(require_roles(ActorRole.ADMIN)), db: AsyncSession = Depends(get_db)) -> EmployeeResponse:
-    user = await service.set_employee_status(
-        db=db,
-        target_user_id=user_id,
-        is_active=payload.is_active,
-        acting_admin_id=actor.id,
-    )
-
-    return EmployeeResponse.model_validate(user)
-
-@router.patch("/customers/{customer_id}/status", response_model=CustomerStatusResponse, dependencies=[admin_only])
-async def update_customer_status(customer_id: uuid.UUID, payload: AccountStatusUpdate, db: AsyncSession = Depends(get_db)) -> CustomerStatusResponse:
-    customer = await service.set_customer_status(
-        db=db,
-        customer_id=customer_id,
-        is_active=payload.is_active,
-    )
-
-    return CustomerStatusResponse.model_validate(customer)

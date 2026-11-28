@@ -3,9 +3,11 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from src.appointments.router import router as appointments_router
 from src.auth.router import router as auth_router
 from src.core.config import settings
 from src.customers.router import router as customers_router
+from src.orders.router import router as orders_router
 from src.users.router import router as users_router
 from src.vehicles.router import router as vehicles_router
 from src.workstations.router import router as workstations_router
@@ -25,6 +27,8 @@ app.include_router(users_router)
 app.include_router(customers_router)
 app.include_router(vehicles_router)
 app.include_router(workstations_router)
+app.include_router(appointments_router)
+app.include_router(orders_router)
 
 @app.get("/health", tags=["Health"])
 async def health_check() -> dict[str, str]:

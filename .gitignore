@@ -118,6 +118,10 @@ app.*.symbols
 
 #enviroment variables
 .env
+venv
+
+#Photo upload folder
+uploads/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
@@ -180,5 +184,3 @@ target/
 
 #Ipython Notebook
 .ipynb_checkpoints
-
-venv
