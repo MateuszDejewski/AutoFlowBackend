@@ -2,7 +2,7 @@
 
 import uuid
 
-from fastapi import APIRouter, Depends, File, Query, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, Query, Response, UploadFile, status, BackgroundTasks
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -54,12 +54,13 @@ async def get_order(order_id: uuid.UUID, actor: AuthenticatedActor = Depends(get
     return ServiceOrderResponse.model_validate(order)
 
 @router.patch("/{order_id}", response_model=ServiceOrderResponse)
-async def update_order(order_id: uuid.UUID, payload: OrderUpdateRequest, actor: AuthenticatedActor = Depends(staff_roles), db: AsyncSession = Depends(get_db)) -> ServiceOrderResponse:
+async def update_order(order_id: uuid.UUID, payload: OrderUpdateRequest, background_tasks: BackgroundTasks, actor: AuthenticatedActor = Depends(staff_roles), db: AsyncSession = Depends(get_db)) -> ServiceOrderResponse:
     order = await service.update_order(
         db=db,
         order_id=order_id,
         actor=actor,
         payload=payload,
+        background_tasks=background_tasks,
     )
 
     return ServiceOrderResponse.model_validate(order)

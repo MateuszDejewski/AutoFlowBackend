@@ -23,4 +23,16 @@ class Settings(BaseSettings):
     upload_dir: str = "uploads"
     max_photo_size_mb: int = 5
 
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: str | None = None
+    smtp_from_email: str = "noreply@autoflow.com"
+    smtp_use_tls: bool = True
+    firebase_credentials_path: str | None = None
+    enable_scheduler: bool = True
+    reminder_hour: int = 8
+    inspection_reminder_days: list[int] = [14, 3]
+    test_database_url: str | None = None
+
 settings = Settings()  # type: ignore[call-arg]

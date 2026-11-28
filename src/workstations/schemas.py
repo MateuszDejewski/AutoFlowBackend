@@ -4,13 +4,13 @@ import uuid
 
 from pydantic import BaseModel, Field
 
-class WorkStationCreateRequest(BaseModel):
+class WorkstationCreateRequest(BaseModel):
     name: str = Field(min_length=1, max_length=100)
 
-class WorkStationUpdateRequest(BaseModel):
+class WorkstationUpdateRequest(BaseModel):
     name: str = Field(min_length=1, max_length=100)
 
-class WorkStationResponse(BaseModel):
+class WorkstationResponse(BaseModel):
     id: uuid.UUID
     name: str
 

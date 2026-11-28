@@ -1,5 +1,8 @@
 #Responsible for initializing the FastAPI application, configuring middleware, and defining access routes into the backend
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -9,13 +12,22 @@ from src.billing.router import router as billing_router
 from src.core.config import settings
 from src.customers.router import router as customers_router
 from src.inventory.router import router as inventory_router
+from src.notifications.scheduler import shutdown_scheduler, start_scheduler
 from src.orders.router import router as orders_router
 from src.time_tracking.router import router as time_tracking_router
 from src.users.router import router as users_router
 from src.vehicles.router import router as vehicles_router
 from src.workstations.router import router as workstations_router
 
-app = FastAPI(title="AutoFlow Workshop API", version="0.1.0")
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    if settings.enable_scheduler:
+        start_scheduler()
+    yield
+    if settings.enable_scheduler:
+        shutdown_scheduler()
+
+app = FastAPI(title="AutoFlow Workshop API", version="0.1.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,

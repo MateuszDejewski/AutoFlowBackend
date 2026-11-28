@@ -3,7 +3,7 @@
 import datetime
 import uuid
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status, BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.appointments import service
@@ -20,6 +20,7 @@ from src.auth.dependencies import AuthenticatedActor, get_current_actor, require
 from src.core.security import ActorRole
 from src.db.session import get_db
 from src.orders.schemas import ServiceOrderResponse
+from src.notifications import service as notifications_service
 
 router = APIRouter(prefix="/api/v1/appointments", tags=["Appointments"])
 admin_only = Depends(require_roles(ActorRole.ADMIN))
@@ -38,12 +39,14 @@ async def get_manager_dashboard(date: datetime.date = Query(...), db: AsyncSessi
     return await service.get_manager_dashboard(db, date)
 
 @router.post("", response_model=AppointmentResponse, status_code=status.HTTP_201_CREATED)
-async def create_appointment(payload: AppointmentCreateRequest, actor: AuthenticatedActor = Depends(require_roles(ActorRole.CUSTOMER)), db: AsyncSession = Depends(get_db)) -> AppointmentResponse:
+async def create_appointment(payload: AppointmentCreateRequest, background_tasks: BackgroundTasks, actor: AuthenticatedActor = Depends(require_roles(ActorRole.CUSTOMER)), db: AsyncSession = Depends(get_db)) -> AppointmentResponse:
     appointment = await service.create_appointment(
         db=db,
         customer_id=actor.id,
         payload=payload,
     )
+    
+    background_tasks.add_task(notifications_service.notify_appointment_created, appointment.id)
 
     return AppointmentResponse.model_validate(appointment)
 

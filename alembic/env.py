@@ -20,7 +20,7 @@ from src.orders.models import OrderPhoto, ServiceOrder  # noqa: F401
 from src.time_tracking.models import TimeEntry  # noqa: F401
 from src.users.models import User  # noqa: F401
 from src.vehicles.models import Vehicle  # noqa: F401
-from src.workstations.models import WorkStation  # noqa: F401
+from src.workstations.models import Workstation  # noqa: F401
 
 config = context.config
 

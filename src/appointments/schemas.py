@@ -46,20 +46,20 @@ class AppointmentResponse(BaseModel):
 
     model_config = {"from_attributes": True}
 
-class WorkStationSlotSummary(BaseModel):
+class WorkstationSlotSummary(BaseModel):
     appointment_id: uuid.UUID
     start_time: datetime.datetime
     end_time: datetime.datetime
     vehicle_registration: str
     status: AppointmentStatus
 
-class WorkStationUtilizationResponse(BaseModel):
+class WorkstationUtilizationResponse(BaseModel):
     station_id: uuid.UUID
     station_name: str
     appointments_count: int
     booked_minutes: int
     capacity_minutes: int
-    slots: list[WorkStationSlotSummary]
+    slots: list[WorkstationSlotSummary]
 
 class ManagerCalendarDashboardResponse(BaseModel):
     date: datetime.date
@@ -67,4 +67,4 @@ class ManagerCalendarDashboardResponse(BaseModel):
     pending_acceptance: int
     active_workstations: int
     total_workstations: int
-    workstations: list[WorkStationUtilizationResponse]
+    workstations: list[WorkstationUtilizationResponse]

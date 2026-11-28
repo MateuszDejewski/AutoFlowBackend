@@ -1,4 +1,4 @@
-#Responsible for WorkStation operations, including creation, retrieval, updates, and deletion
+#Responsible for Workstation operations, including creation, retrieval, updates, and deletion
 
 import uuid
 
@@ -7,34 +7,34 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.workstations.models import WorkStation
-from src.workstations.schemas import WorkStationCreateRequest, WorkStationUpdateRequest
+from src.workstations.models import Workstation
+from src.workstations.schemas import WorkstationCreateRequest, WorkstationUpdateRequest
 
-async def create_workstation(db: AsyncSession, payload: WorkStationCreateRequest) -> WorkStation:
+async def create_workstation(db: AsyncSession, payload: WorkstationCreateRequest) -> Workstation:
     clean_name = payload.name.strip()
-    existing = await db.scalar(select(WorkStation).where(func.lower(WorkStation.name) == clean_name.lower()))
+    existing = await db.scalar(select(Workstation).where(func.lower(Workstation.name) == clean_name.lower()))
     if existing is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A workstation with this name already exists.")
 
-    station = WorkStation(name=clean_name)
+    station = Workstation(name=clean_name)
     db.add(station)
     await db.commit()
     await db.refresh(station)
 
     return station
 
-async def list_workstations(db: AsyncSession) -> list[WorkStation]:
-    result = await db.scalars(select(WorkStation).order_by(WorkStation.name))
+async def list_workstations(db: AsyncSession) -> list[Workstation]:
+    result = await db.scalars(select(Workstation).order_by(Workstation.name))
 
     return list(result.all())
 
-async def update_workstation(db: AsyncSession, station_id: uuid.UUID, payload: WorkStationUpdateRequest) -> WorkStation:
-    station = await db.get(WorkStation, station_id)
+async def update_workstation(db: AsyncSession, station_id: uuid.UUID, payload: WorkstationUpdateRequest) -> Workstation:
+    station = await db.get(Workstation, station_id)
     if station is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workstation not found.")
 
     clean_name = payload.name.strip()
-    existing = await db.scalar(select(WorkStation).where(func.lower(WorkStation.name) == clean_name.lower(), WorkStation.id != station_id))
+    existing = await db.scalar(select(Workstation).where(func.lower(Workstation.name) == clean_name.lower(), Workstation.id != station_id))
     if existing is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A workstation with this name already exists.")
 
@@ -45,7 +45,7 @@ async def update_workstation(db: AsyncSession, station_id: uuid.UUID, payload: W
     return station
 
 async def delete_workstation(db: AsyncSession, station_id: uuid.UUID) -> None:
-    station = await db.get(WorkStation, station_id)
+    station = await db.get(Workstation, station_id)
     if station is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workstation not found.")
 

@@ -17,8 +17,8 @@ from src.appointments.schemas import (
     AvailableSlotResponse,
     CreateOrderFromAppointmentRequest,
     ManagerCalendarDashboardResponse,
-    WorkStationSlotSummary,
-    WorkStationUtilizationResponse,
+    WorkstationSlotSummary,
+    WorkstationUtilizationResponse,
 )
 from src.auth.dependencies import AuthenticatedActor
 from src.core.config import settings
@@ -26,7 +26,7 @@ from src.core.security import ActorRole
 from src.orders.models import OrderStatus, ServiceOrder
 from src.users.models import User, UserRole
 from src.vehicles.models import Vehicle
-from src.workstations.models import WorkStation
+from src.workstations.models import Workstation
 
 def _ensure_aware(dt: datetime.datetime) -> datetime.datetime:
     if dt.tzinfo is None:
@@ -43,7 +43,7 @@ def _day_bounds(target_date: datetime.date) -> tuple[datetime.datetime, datetime
 
 async def get_available_slots(db: AsyncSession, target_date: datetime.date, duration_minutes: int | None = None) -> list[AvailableSlotResponse]:
     slot_minutes = duration_minutes or settings.default_appointment_minutes
-    stations = list((await db.scalars(select(WorkStation).order_by(WorkStation.name))).all())
+    stations = list((await db.scalars(select(Workstation).order_by(Workstation.name))).all())
     if not stations:
         return []
 
@@ -107,7 +107,7 @@ async def create_appointment(db: AsyncSession, customer_id: uuid.UUID, payload: 
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Appointment start time must be in the future.")
 
     #Lock workstations in a defined order to prevent concurrent double-booking
-    stations = list((await db.scalars(select(WorkStation).order_by(WorkStation.name).with_for_update())).all())
+    stations = list((await db.scalars(select(Workstation).order_by(Workstation.name).with_for_update())).all())
     if not stations:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="No workstations are configured in the workshop.")
 
@@ -205,7 +205,7 @@ async def update_appointment(db: AsyncSession, appointment_id: uuid.UUID, payloa
     if new_end <= new_start:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="End time must be after start time.")
 
-    station = await db.scalar(select(WorkStation).where(WorkStation.id == new_station_id).with_for_update())
+    station = await db.scalar(select(Workstation).where(Workstation.id == new_station_id).with_for_update())
     if station is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workstation not found.")
 
@@ -247,7 +247,7 @@ async def delete_appointment(db: AsyncSession, appointment_id: uuid.UUID) -> Non
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Cannot delete appointment because it is referenced by other records.") from exc
 
 async def get_manager_dashboard(db: AsyncSession, target_date: datetime.date) -> ManagerCalendarDashboardResponse:
-    stations = list((await db.scalars(select(WorkStation).order_by(WorkStation.name))).all())
+    stations = list((await db.scalars(select(Workstation).order_by(Workstation.name))).all())
     day_start, day_end = _day_bounds(target_date)
     capacity_minutes = int((day_end - day_start).total_seconds() // 60)
 
@@ -272,7 +272,7 @@ async def get_manager_dashboard(db: AsyncSession, target_date: datetime.date) ->
     active_appointments = [a for a in appointments if a.status != AppointmentStatus.CANCELLED]
     pending_count = sum(1 for a in active_appointments if a.status == AppointmentStatus.REQUESTED)
 
-    workstation_rows: list[WorkStationUtilizationResponse] = []
+    workstation_rows: list[WorkstationUtilizationResponse] = []
     active_station_count = 0
 
     for station in stations:
@@ -281,14 +281,14 @@ async def get_manager_dashboard(db: AsyncSession, target_date: datetime.date) ->
             active_station_count += 1
         booked_minutes = sum(int((a.end_time - a.start_time).total_seconds() // 60) for a in station_appts)
         workstation_rows.append(
-            WorkStationUtilizationResponse(
+            WorkstationUtilizationResponse(
                 station_id=station.id,
                 station_name=station.name,
                 appointments_count=len(station_appts),
                 booked_minutes=booked_minutes,
                 capacity_minutes=capacity_minutes,
                 slots=[
-                    WorkStationSlotSummary(
+                    WorkstationSlotSummary(
                         appointment_id=a.id,
                         start_time=a.start_time,
                         end_time=a.end_time,

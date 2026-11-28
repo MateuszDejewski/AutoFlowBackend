@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from src.customers.models import Customer
     from src.orders.models import ServiceOrder
     from src.vehicles.models import Vehicle
-    from src.workstations.models import WorkStation
+    from src.workstations.models import Workstation
 
 class AppointmentStatus(str, enum.Enum):
     REQUESTED = "REQUESTED"
@@ -41,5 +41,5 @@ class Appointment(Base):
 
     customer: Mapped["Customer"] = relationship()
     vehicle: Mapped["Vehicle"] = relationship()
-    station: Mapped["WorkStation"] = relationship()
+    station: Mapped["Workstation"] = relationship()
     order: Mapped["ServiceOrder | None"] = relationship(back_populates="appointment")

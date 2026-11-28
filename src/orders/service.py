@@ -4,7 +4,7 @@ import datetime
 import uuid
 from pathlib import Path
 
-from fastapi import HTTPException, UploadFile, status
+from fastapi import HTTPException, UploadFile, status, BackgroundTasks
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,6 +17,7 @@ from src.orders.models import OrderPhoto, OrderStatus, ServiceOrder
 from src.orders.schemas import MechanicTaskDashboardResponse, OrderUpdateRequest, ServiceOrderResponse
 from src.users.models import User, UserRole
 from src.vehicles.models import Vehicle
+from src.notifications import service as notifications_service
 
 ALLOWED_IMAGE_TYPES = {
     "image/jpeg": ".jpg",
@@ -101,8 +102,9 @@ async def list_customer_orders(db: AsyncSession, customer_id: uuid.UUID, actor: 
 
     return list(result.unique().all())
 
-async def update_order(db: AsyncSession, order_id: uuid.UUID, actor: AuthenticatedActor, payload: OrderUpdateRequest) -> ServiceOrder:
+async def update_order(db: AsyncSession, order_id: uuid.UUID, actor: AuthenticatedActor, payload: OrderUpdateRequest, background_tasks: BackgroundTasks | None = None) -> ServiceOrder:
     order = await _get_order_or_404(db, order_id)
+    previous_status = order.status
 
     if actor.role == ActorRole.MECHANIC:
         if order.mechanic_id != actor.id:
@@ -138,6 +140,9 @@ async def update_order(db: AsyncSession, order_id: uuid.UUID, actor: Authenticat
             order.completed_at = None
 
     await db.commit()
+
+    if background_tasks is not None and payload.status is not None and payload.status != previous_status:
+        background_tasks.add_task(notifications_service.notify_order_status_changed, order.id, order.status)
 
     return await _get_order_or_404(db, order_id)
 
