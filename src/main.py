@@ -1,0 +1,25 @@
+#Responsible for initializing the FastAPI application, configuring middleware, and defining access routes into the backend
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from src.auth.router import router as auth_router
+from src.core.config import settings
+from src.users.router import router as users_router
+
+app = FastAPI(title="AutoFlow Workshop API", version="0.1.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(auth_router)
+app.include_router(users_router)
+
+@app.get("/health", tags=["Health"])
+async def health_check() -> dict[str, str]:
+    return {"status": "ok"}

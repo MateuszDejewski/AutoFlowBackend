@@ -1,0 +1,37 @@
+#Responsible for orchestrating the PostgreSQL database and FastAPI API containers
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: autoflow_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: autoflow
+      POSTGRES_PASSWORD: autoflow_password
+      POSTGRES_DB: autoflow
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U autoflow -d autoflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: .
+    container_name: autoflow_api
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  postgres_data:

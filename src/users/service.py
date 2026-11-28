@@ -1,0 +1,70 @@
+#Responsible for handling User operations, including employee creation, listing employees, and managing employee and customer statuses
+
+import uuid
+
+from fastapi import HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.core.security import hash_password
+from src.customers.models import Customer
+from src.users.models import User
+from src.users.schemas import EmployeeCreateRequest
+
+async def create_employee(db: AsyncSession, payload: EmployeeCreateRequest) -> User:
+    normalized_email = payload.email.strip().lower()
+    
+    existing = await db.scalar(select(User).where(User.email == normalized_email))
+    if existing is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An employee with this email already exists.",
+        )
+
+    user = User(
+        first_name=payload.first_name.strip(),
+        last_name=payload.last_name.strip(),
+        email=normalized_email,
+        password_hash=hash_password(payload.password),
+        role=payload.role,
+        is_active=True,
+    )
+    
+    db.add(user)
+    
+    await db.commit()
+    await db.refresh(user)
+    
+    return user
+
+async def list_employees(db: AsyncSession) -> list[User]:
+    result = await db.scalars(select(User).order_by(User.last_name, User.first_name))
+    
+    return list(result.all())
+
+async def set_employee_status(db: AsyncSession, target_user_id: uuid.UUID, is_active: bool, acting_admin_id: uuid.UUID) -> User:
+    if target_user_id == acting_admin_id and not is_active:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You cannot deactivate your own admin account.")
+
+    user = await db.get(User, target_user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Employee not found.")
+
+    user.is_active = is_active
+    
+    await db.commit()
+    await db.refresh(user)
+    
+    return user
+
+async def set_customer_status(db: AsyncSession, customer_id: uuid.UUID, is_active: bool) -> Customer:
+    customer = await db.get(Customer, customer_id)
+    if customer is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found.")
+
+    customer.is_active = is_active
+    
+    await db.commit()
+    await db.refresh(customer)
+    
+    return customer
