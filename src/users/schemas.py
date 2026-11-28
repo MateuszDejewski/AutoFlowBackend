@@ -1,4 +1,4 @@
-#Responsible for defining schemas for User requests and responses, including employee creation, employee response, customer status response, and account status update
+#Responsible for defining schemas for User endpoints, including employee creation, updates, status changes, and responses
 
 import uuid
 
@@ -12,6 +12,13 @@ class EmployeeCreateRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
     role: UserRole
+
+class EmployeeUpdateRequest(BaseModel):
+    first_name: str | None = Field(default=None, min_length=1, max_length=100)
+    last_name: str | None = Field(default=None, min_length=1, max_length=100)
+    email: EmailStr | None = None
+    role: UserRole | None = None
+    is_active: bool | None = None
 
 class EmployeeResponse(BaseModel):
     id: uuid.UUID

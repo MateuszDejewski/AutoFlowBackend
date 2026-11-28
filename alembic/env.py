@@ -14,6 +14,8 @@ from src.db.base import Base
 #Import all models so Alembic autogenerate detects them
 from src.customers.models import Customer  # noqa: F401
 from src.users.models import User  # noqa: F401
+from src.vehicles.models import Vehicle  # noqa: F401
+from src.workstations.models import WorkStation  # noqa: F401
 
 config = context.config
 
