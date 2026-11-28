@@ -26,27 +26,32 @@ from src.workstations.models import Workstation  # noqa: F401
 TEST_DB_URL = settings.test_database_url or settings.database_url.rsplit("/", 1)[0] + "/autoflow_test"
 
 @pytest.fixture
-async def db_session(monkeypatch: pytest.MonkeyPatch) -> AsyncGenerator[AsyncSession, None]:
+async def session_factory(monkeypatch: pytest.MonkeyPatch) -> AsyncGenerator[async_sessionmaker[AsyncSession], None]:
     engine = create_async_engine(TEST_DB_URL, poolclass=NullPool)
-    session_factory = async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
+    factory = async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
 
-    monkeypatch.setattr("src.notifications.service.AsyncSessionLocal", session_factory)
+    monkeypatch.setattr("src.notifications.service.AsyncSessionLocal", factory)
     monkeypatch.setattr("src.notifications.email_client.send_email", AsyncMock())
     monkeypatch.setattr("src.notifications.push_client.send_push", AsyncMock())
 
-    async with session_factory() as session:
-        yield session
+    yield factory
 
     await engine.dispose()
 
 @pytest.fixture
-async def client(db_session: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
+async def db_session(session_factory: async_sessionmaker[AsyncSession]) -> AsyncGenerator[AsyncSession, None]:
+    async with session_factory() as session:
+        yield session
+
+@pytest.fixture
+async def client(session_factory: async_sessionmaker[AsyncSession]) -> AsyncGenerator[AsyncClient, None]:
     async def override_get_db() -> AsyncGenerator[AsyncSession, None]:
-        yield db_session
+        async with session_factory() as session:
+            yield session
 
     app.dependency_overrides[get_db] = override_get_db
     transport = ASGITransport(app=app)

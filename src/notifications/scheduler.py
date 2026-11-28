@@ -8,6 +8,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
 from src.core.config import settings
+import src.db.models  # noqa: F401
 from src.notifications import service
 
 logger = logging.getLogger(__name__)

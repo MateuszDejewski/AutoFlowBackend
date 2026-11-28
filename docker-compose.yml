@@ -1,4 +1,4 @@
-#Responsible for orchestrating the PostgreSQL database and FastAPI API containers
+#Responsible for orchestrating the PostgreSQL database, FastAPI API, and reminder scheduler containers
 
 services:
   db:
@@ -25,8 +25,23 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    environment:
+      ENABLE_SCHEDULER: "false"
     ports:
       - "8000:8000"
+    volumes:
+      - .:/app
+    depends_on:
+      db:
+        condition: service_healthy
+
+  scheduler:
+    build: .
+    container_name: autoflow_scheduler
+    restart: unless-stopped
+    env_file:
+      - .env
+    command: ["python", "-m", "src.notifications.scheduler"]
     volumes:
       - .:/app
     depends_on:

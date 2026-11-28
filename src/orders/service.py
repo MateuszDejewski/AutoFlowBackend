@@ -215,8 +215,10 @@ async def delete_order_photo(db: AsyncSession, order_id: uuid.UUID, photo_id: uu
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order photo not found.")
 
     file_path = Path(photo.file_path)
-    
-    await db.delete(photo)
+    if photo in order.photos:
+        order.photos.remove(photo)
+    else:
+        await db.delete(photo)
     await db.commit()
 
     if file_path.exists():
