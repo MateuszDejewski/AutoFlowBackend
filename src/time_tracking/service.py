@@ -13,7 +13,7 @@ from sqlalchemy.orm import selectinload
 from src.auth.dependencies import AuthenticatedActor
 from src.core.config import settings
 from src.core.security import ActorRole
-from src.orders.models import ServiceOrder
+from src.orders.models import OrderStatus, ServiceOrder
 from src.time_tracking.models import TimeEntry
 from src.time_tracking.schemas import (
     MechanicTimeSummaryResponse,
@@ -46,6 +46,8 @@ async def start_timer(db: AsyncSession, mechanic_id: uuid.UUID, order_id: uuid.U
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Service order not found.")
     if order.mechanic_id != mechanic_id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You can only track time on orders assigned to you.")
+    if order.status == OrderStatus.CANCELLED:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Cannot track time on a cancelled service order.")
 
     active = await db.scalar(select(TimeEntry).where(TimeEntry.user_id == mechanic_id, TimeEntry.end_time.is_(None)))
     if active is not None:

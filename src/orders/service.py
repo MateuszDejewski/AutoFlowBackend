@@ -80,7 +80,7 @@ async def list_orders(db: AsyncSession, actor: AuthenticatedActor, status_filter
 async def get_mechanic_tasks(db: AsyncSession, mechanic_id: uuid.UUID, status_filter: OrderStatus | None = None) -> MechanicTaskDashboardResponse:
     all_assigned = list((await db.scalars(_order_query().where(ServiceOrder.mechanic_id == mechanic_id).order_by(ServiceOrder.deadline.asc().nullslast(), ServiceOrder.created_at.asc()))).unique().all())
 
-    active_orders = [o for o in all_assigned if o.status != OrderStatus.PICKED_UP]
+    active_orders = [o for o in all_assigned if o.status not in (OrderStatus.PICKED_UP, OrderStatus.CANCELLED)]
     in_progress_count = sum(1 for o in active_orders if o.status == OrderStatus.IN_PROGRESS)
     filtered = [o for o in all_assigned if status_filter is None or o.status == status_filter]
 
@@ -126,6 +126,16 @@ async def update_order(db: AsyncSession, order_id: uuid.UUID, actor: Authenticat
         restricted_fields = ("priority", "mechanic_id", "deadline", "description", "mileage_at_intake")
         if any(field in payload.model_fields_set for field in restricted_fields):
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Mechanics can only update status and completion note.")
+
+    if payload.status is not None and payload.status != order.status:
+        if order.status == OrderStatus.CANCELLED:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Cancelled service orders cannot change status.")
+        if payload.status == OrderStatus.CANCELLED:
+            #Cancelling is a business decision (e.g. the customer resigned after rejecting the estimate)
+            if actor.role not in (ActorRole.MANAGER, ActorRole.ADMIN):
+                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only a manager can cancel a service order.")
+            if order.status == OrderStatus.PICKED_UP:
+                raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Picked-up service orders cannot be cancelled.")
 
     if "mechanic_id" in payload.model_fields_set:
         if payload.mechanic_id is not None:

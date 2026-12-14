@@ -81,6 +81,9 @@ async def notify_order_status_changed(order_id: uuid.UUID, new_status: OrderStat
             if new_status == OrderStatus.READY:
                 subject = f"AutoFlow: Vehicle ready for pickup ({order.order_number})"
                 body = f"Your vehicle {vehicle_label} for service order {order.order_number} is ready for pickup."
+            elif new_status == OrderStatus.CANCELLED:
+                subject = f"AutoFlow: Service order {order.order_number} cancelled"
+                body = f"Service order {order.order_number} for {vehicle_label} has been cancelled."
             else:
                 subject = f"AutoFlow: Service order {order.order_number} status updated"
                 body = f"The status of service order {order.order_number} for {vehicle_label} changed to {new_status.value}."

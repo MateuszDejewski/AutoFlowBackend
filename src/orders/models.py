@@ -23,6 +23,7 @@ class OrderStatus(str, enum.Enum):
     WAITING_FOR_PARTS = "WAITING_FOR_PARTS"
     READY = "READY"
     PICKED_UP = "PICKED_UP"
+    CANCELLED = "CANCELLED"
 
 class OrderPriority(str, enum.Enum):
     LOW = "LOW"

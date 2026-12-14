@@ -193,7 +193,7 @@ All tables use `UUID` primary keys, UTC timezone-aware timestamps (`DateTime(tim
 | `vehicles` | `Vehicle` | Customer-owned vehicles (`FK -> customers`). Unique `vin`; indexed `registration_number`; tracks `mileage` and `next_inspection_date`. |
 | `workstations` | `Workstation` | Physical service bays (e.g., *"Stanowisko 1"*, *"Podnośnik 2"*). Unique `name`. |
 | `appointments` | `Appointment` | Customer bookings (`REQUESTED`, `SCHEDULED`, `COMPLETED`, `CANCELLED`). Links customer, vehicle, auto-assigned workstation, and optional unique `order_id`. Composite index on `(station_id, start_time, end_time)`. |
-| `service_orders` | `ServiceOrder` | Workshop repair orders (`RECEIVED`, `IN_PROGRESS`, `WAITING_FOR_PARTS`, `READY`, `PICKED_UP`) with priority (`LOW`, `NORMAL`, `HIGH`). Uses PostgreSQL `Identity(start=1000)` (`order_seq`) to format `order_number` (e.g., `SO-2026-1054`). |
+| `service_orders` | `ServiceOrder` | Workshop repair orders (`RECEIVED`, `IN_PROGRESS`, `WAITING_FOR_PARTS`, `READY`, `PICKED_UP`, `CANCELLED`) with priority (`LOW`, `NORMAL`, `HIGH`). Uses PostgreSQL `Identity(start=1000)` (`order_seq`) to format `order_number` (e.g., `SO-2026-1054`). |
 | `order_photos` | `OrderPhoto` | File paths and upload timestamps for photos attached to an order (`ON DELETE CASCADE`). |
 | `parts` | `Part` | Spare parts catalog with unique `part_number`, `stock_quantity`, and `unit_price`. |
 | `order_parts` | `OrderPart` | Parts issued to a service order. Snapshots `unit_price` at the moment of issue and records `created_at` for usage history. |
@@ -278,7 +278,7 @@ All tables use `UUID` primary keys, UTC timezone-aware timestamps (`DateTime(tim
 | `GET` | `/api/v1/orders` | Authenticated | List orders (own orders for customer, assigned for mechanic, all for manager/admin). |
 | `GET` | `/api/v1/orders/my-tasks` | `MECHANIC` | Mechanic task dashboard with total active count, in-progress count, and status filter. |
 | `GET` | `/api/v1/orders/{order_id}` | Owner / Assigned / Manager+ | View full order details and attached photos. |
-| `PATCH` | `/api/v1/orders/{order_id}` | Staff | Update order. Mechanics can edit only `status` and `completion_note` on assigned orders. Triggers status-change notifications. |
+| `PATCH` | `/api/v1/orders/{order_id}` | Staff | Update order. Mechanics can edit only `status` and `completion_note` on assigned orders. Only managers/admins can set `CANCELLED` (not after `PICKED_UP`); a cancelled order cannot change status and blocks time tracking, part issues and estimate changes. Triggers status-change notifications. |
 | `DELETE` | `/api/v1/orders/{order_id}` | `ADMIN` | Delete unlinked order and remove associated photo files from disk. |
 | `POST` | `/api/v1/orders/{order_id}/photos` | Assigned / Manager+ | Upload JPEG, PNG, or WEBP photo (max `MAX_PHOTO_SIZE_MB`). |
 | `GET` | `/api/v1/orders/{order_id}/photos/{photo_id}/file` | Owner / Assigned / Manager+ | Download a stored order photo through an authenticated endpoint. |
@@ -314,10 +314,10 @@ All tables use `UUID` primary keys, UTC timezone-aware timestamps (`DateTime(tim
 | :--- | :--- | :--- | :--- |
 | `POST` | `/api/v1/orders/{order_id}/estimate` | `MANAGER`, `ADMIN` | Generate a `DRAFT` 1:1 estimate (`parts_cost` summed from `OrderPart`). |
 | `GET` | `/api/v1/orders/{order_id}/estimate` | Owner / Assigned / Manager+ | Retrieve the order estimate. |
-| `PATCH` | `/api/v1/orders/{order_id}/estimate` | `MANAGER`, `ADMIN` | Edit `labor_cost` on a `DRAFT` estimate (blocked after acceptance). |
+| `PATCH` | `/api/v1/orders/{order_id}/estimate` | `MANAGER`, `ADMIN` | Edit `labor_cost` on a `DRAFT` or `REJECTED` estimate (blocked after acceptance). Revising a rejected estimate returns it to `DRAFT` for a new customer decision. |
 | `PATCH` | `/api/v1/orders/{order_id}/estimate/decision` | Owner / `MANAGER` / `ADMIN` | Record `ACCEPTED` or `REJECTED` decision on a `DRAFT` estimate. |
 | `DELETE` | `/api/v1/orders/{order_id}/estimate` | `ADMIN` | Delete an estimate. |
-| `POST` | `/api/v1/orders/{order_id}/payments` | `MANAGER`, `ADMIN` | Log a cash, card, or bank transfer payment against an order. |
+| `POST` | `/api/v1/orders/{order_id}/payments` | `MANAGER`, `ADMIN` | Log a cash, card, or bank transfer payment against an order. Requires an `ACCEPTED` estimate; the sum of payments cannot exceed the estimate total (also checked when an admin edits a payment). |
 | `GET` | `/api/v1/orders/{order_id}/payments` | Owner / `MANAGER` / `ADMIN` | View payments, `total_paid`, `remaining_balance`, and `is_paid` status. |
 | `PATCH` | `/api/v1/payments/{payment_id}` | `ADMIN` | Edit an existing payment record. |
 | `DELETE` | `/api/v1/payments/{payment_id}` | `ADMIN` | Delete a payment record. |

@@ -47,6 +47,19 @@ def _ensure_aware(dt: datetime.datetime) -> datetime.datetime:
 
     return dt.astimezone(datetime.timezone.utc)
 
+async def _ensure_vehicle_is_free(db: AsyncSession, vehicle_id: uuid.UUID, start_utc: datetime.datetime, end_utc: datetime.datetime, exclude_appointment_id: uuid.UUID | None = None) -> None:
+    #A vehicle can only be at one workstation at a time, so it cannot have two overlapping active appointments
+    query = select(Appointment.id).where(
+        Appointment.vehicle_id == vehicle_id,
+        Appointment.status != AppointmentStatus.CANCELLED,
+        Appointment.start_time < end_utc,
+        Appointment.end_time > start_utc,
+    )
+    if exclude_appointment_id is not None:
+        query = query.where(Appointment.id != exclude_appointment_id)
+    if await db.scalar(query.limit(1)) is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This vehicle already has an appointment during this time range.")
+
 def _day_bounds(target_date: datetime.date) -> tuple[datetime.datetime, datetime.datetime]:
     tz = ZoneInfo(settings.workshop_timezone)
     day_start = datetime.datetime(target_date.year, target_date.month, target_date.day, settings.workshop_open_hour, 0, tzinfo=tz)
@@ -123,6 +136,9 @@ async def create_appointment(db: AsyncSession, customer_id: uuid.UUID, payload: 
     stations = list((await db.scalars(select(Workstation).order_by(Workstation.name).with_for_update())).all())
     if not stations:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="No workstations are configured in the workshop.")
+
+    #Checked after taking the workstation locks, so concurrent bookings of the same vehicle are serialized
+    await _ensure_vehicle_is_free(db, vehicle.id, start_utc, end_utc)
 
     busy_station_ids = set(
         (
@@ -232,6 +248,7 @@ async def update_appointment(db: AsyncSession, appointment_id: uuid.UUID, payloa
         )
         if conflict is not None:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Selected workstation is already booked during this time range.")
+        await _ensure_vehicle_is_free(db, appointment.vehicle_id, new_start, new_end, exclude_appointment_id=appointment.id)
 
     appointment.station_id = new_station_id
     appointment.start_time = new_start

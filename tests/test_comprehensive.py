@@ -389,6 +389,18 @@ async def test_workstations_and_appointment_scheduling(client: AsyncClient, seed
     )
     vehicle_id = veh_resp.json()["id"]
 
+    #A vehicle cannot have two overlapping appointments, so filling both workstations needs more vehicles
+    extra_vehicle_ids = []
+    for vin, registration in (("NMTBZ3BE00R000203", "KR4M913"), ("NMTBZ3BE00R000204", "KR4M914")):
+        extra_resp = await client.post(
+            "/api/v1/vehicles",
+            headers=seed_actors["customer"]["headers"],
+            json={"brand": "Toyota", "model": "Yaris", "production_year": 2020, "vin": vin, "registration_number": registration},
+        )
+        assert extra_resp.status_code == 201
+        extra_vehicle_ids.append(extra_resp.json()["id"])
+    second_vehicle_id, third_vehicle_id = extra_vehicle_ids
+
     slot_start = _future_local_datetime(days_ahead=5, hour=10, minute=0)
     target_date_str = slot_start.date().isoformat()
 
@@ -429,7 +441,7 @@ async def test_workstations_and_appointment_scheduling(client: AsyncClient, seed
     appt_2 = await client.post(
         "/api/v1/appointments",
         headers=seed_actors["customer"]["headers"],
-        json={"vehicle_id": vehicle_id, "start_time": slot_start.isoformat(), "description": "Brake check"},
+        json={"vehicle_id": second_vehicle_id, "start_time": slot_start.isoformat(), "description": "Brake check"},
     )
     assert appt_2.status_code == 201
     appt_2_id = appt_2.json()["id"]
@@ -438,9 +450,10 @@ async def test_workstations_and_appointment_scheduling(client: AsyncClient, seed
     appt_3_conflict = await client.post(
         "/api/v1/appointments",
         headers=seed_actors["customer"]["headers"],
-        json={"vehicle_id": vehicle_id, "start_time": slot_start.isoformat(), "description": "Full workshop"},
+        json={"vehicle_id": third_vehicle_id, "start_time": slot_start.isoformat(), "description": "Full workshop"},
     )
     assert appt_3_conflict.status_code == 409
+    assert appt_3_conflict.json()["detail"] == "No available workstation for the selected time slot."
 
     dashboard_resp = await client.get(
         f"/api/v1/appointments/dashboard?date={target_date_str}",

@@ -20,7 +20,7 @@ from src.inventory.schemas import (
     PartCreateRequest,
     PartUpdateRequest,
 )
-from src.orders.models import ServiceOrder
+from src.orders.models import OrderStatus, ServiceOrder
 
 def _to_order_part_response(order_part: OrderPart) -> OrderPartResponse:
     line_total = (order_part.unit_price * order_part.quantity).quantize(Decimal("0.01"))
@@ -131,6 +131,8 @@ async def issue_part_to_order(db: AsyncSession, order_id: uuid.UUID, actor: Auth
 
     if actor.role == ActorRole.MECHANIC and order.mechanic_id != actor.id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You can only register parts for orders assigned to you.")
+    if order.status == OrderStatus.CANCELLED:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Cannot issue parts to a cancelled service order.")
 
     estimate = await db.scalar(select(Estimate).where(Estimate.order_id == order_id))
     if estimate is not None and estimate.status == EstimateStatus.ACCEPTED:
