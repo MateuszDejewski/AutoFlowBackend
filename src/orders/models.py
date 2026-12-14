@@ -56,6 +56,43 @@ class ServiceOrder(Base):
     def order_number(self) -> str:
         return f"SO-{self.created_at.year}-{self.order_seq}"
 
+    #Denormalized read-only fields for API clients (relationships must be eager-loaded, see orders.service.order_details_query)
+    @property
+    def customer_name(self) -> str:
+        return f"{self.customer.first_name} {self.customer.last_name}"
+
+    @property
+    def customer_phone(self) -> str:
+        return self.customer.phone
+
+    @property
+    def vehicle_name(self) -> str:
+        return f"{self.vehicle.brand} {self.vehicle.model}"
+
+    @property
+    def registration_number(self) -> str:
+        return self.vehicle.registration_number
+
+    @property
+    def mechanic_name(self) -> str | None:
+        return f"{self.mechanic.first_name} {self.mechanic.last_name}" if self.mechanic is not None else None
+
+    @property
+    def appointment_id(self) -> uuid.UUID | None:
+        return self.appointment.id if self.appointment is not None else None
+
+    @property
+    def appointment_start(self) -> datetime.datetime | None:
+        return self.appointment.start_time if self.appointment is not None else None
+
+    @property
+    def appointment_end(self) -> datetime.datetime | None:
+        return self.appointment.end_time if self.appointment is not None else None
+
+    @property
+    def station_name(self) -> str | None:
+        return self.appointment.station.name if self.appointment is not None else None
+
 class OrderPhoto(Base):
     __tablename__ = "order_photos"
 

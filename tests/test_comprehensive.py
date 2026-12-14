@@ -89,7 +89,8 @@ async def test_health_and_authentication_flows(client: AsyncClient, db_session: 
     assert bad_staff_login.status_code == 401
 
 async def test_admin_user_and_customer_management(client: AsyncClient, seed_actors: dict) -> None:
-    forbidden_list = await client.get("/api/v1/admin/employees", headers=seed_actors["manager"]["headers"])
+    #Managers may read the employee list (to assign mechanics); mechanics may not
+    forbidden_list = await client.get("/api/v1/admin/employees", headers=seed_actors["mechanic"]["headers"])
     assert forbidden_list.status_code == 403
 
     create_emp = await client.post(

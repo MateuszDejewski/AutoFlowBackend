@@ -4,7 +4,9 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import service
+from src.auth.dependencies import AuthenticatedActor, get_current_actor
 from src.auth.schemas import (
+    CurrentActorResponse,
     CustomerAuthProfile,
     CustomerLoginRequest,
     CustomerRegisterRequest,
@@ -32,3 +34,15 @@ async def login_staff(payload: StaffLoginRequest, db: AsyncSession = Depends(get
 @router.post("/refresh", response_model=TokenResponse)
 async def refresh_token(payload: RefreshTokenRequest, db: AsyncSession = Depends(get_db)) -> TokenResponse:
     return await service.refresh_access_token(db, payload.refresh_token)
+
+@router.get("/me", response_model=CurrentActorResponse)
+async def get_me(actor: AuthenticatedActor = Depends(get_current_actor)) -> CurrentActorResponse:
+    account = actor.customer if actor.customer is not None else actor.user
+    return CurrentActorResponse(
+        id=actor.id,
+        first_name=account.first_name,
+        last_name=account.last_name,
+        email=account.email,
+        role=actor.role,
+        phone=actor.customer.phone if actor.customer is not None else None,
+    )

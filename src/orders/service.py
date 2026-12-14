@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from src.appointments.models import Appointment
 from src.auth.dependencies import AuthenticatedActor
 from src.core.config import settings
 from src.core.security import ActorRole
@@ -25,11 +26,24 @@ ALLOWED_IMAGE_TYPES = {
     "image/webp": ".webp",
 }
 
-def _order_query():
-    return select(ServiceOrder).options(selectinload(ServiceOrder.photos))
+def order_details_query():
+    #Eager-loads everything ServiceOrderResponse needs (photos and denormalized display fields)
+    return select(ServiceOrder).options(
+        selectinload(ServiceOrder.photos),
+        selectinload(ServiceOrder.customer),
+        selectinload(ServiceOrder.vehicle),
+        selectinload(ServiceOrder.mechanic),
+        selectinload(ServiceOrder.appointment).selectinload(Appointment.station),
+    )
 
-async def _get_order_or_404(db: AsyncSession, order_id: uuid.UUID) -> ServiceOrder:
-    order = await db.scalar(_order_query().where(ServiceOrder.id == order_id))
+_order_query = order_details_query
+
+async def _get_order_or_404(db: AsyncSession, order_id: uuid.UUID, reload: bool = False) -> ServiceOrder:
+    stmt = _order_query().where(ServiceOrder.id == order_id)
+    if reload:
+        #Refresh relationships of an object already in the session (e.g. after mechanic_id changed)
+        stmt = stmt.execution_options(populate_existing=True)
+    order = await db.scalar(stmt)
     if order is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Service order not found.")
 
@@ -144,7 +158,7 @@ async def update_order(db: AsyncSession, order_id: uuid.UUID, actor: Authenticat
     if background_tasks is not None and payload.status is not None and payload.status != previous_status:
         background_tasks.add_task(notifications_service.notify_order_status_changed, order.id, order.status)
 
-    return await _get_order_or_404(db, order_id)
+    return await _get_order_or_404(db, order_id, reload=True)
 
 async def delete_order(db: AsyncSession, order_id: uuid.UUID) -> None:
     order = await _get_order_or_404(db, order_id)

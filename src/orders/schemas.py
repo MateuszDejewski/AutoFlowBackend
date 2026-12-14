@@ -40,6 +40,17 @@ class ServiceOrderResponse(BaseModel):
     completion_note: str | None
     photos: list[OrderPhotoResponse] = []
 
+    #Denormalized display fields (read-only)
+    customer_name: str
+    customer_phone: str
+    vehicle_name: str
+    registration_number: str
+    mechanic_name: str | None
+    appointment_id: uuid.UUID | None
+    appointment_start: datetime.datetime | None
+    appointment_end: datetime.datetime | None
+    station_name: str | None
+
     model_config = {"from_attributes": True}
 
 class MechanicTaskDashboardResponse(BaseModel):

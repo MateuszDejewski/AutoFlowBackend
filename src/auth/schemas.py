@@ -31,6 +31,15 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"
     role: ActorRole
 
+class CurrentActorResponse(BaseModel):
+    #Profile of the logged-in account (customer or employee); phone is set only for customers
+    id: uuid.UUID
+    first_name: str
+    last_name: str
+    email: EmailStr
+    role: ActorRole
+    phone: str | None = None
+
 class CustomerAuthProfile(BaseModel):
     id: uuid.UUID
     first_name: str

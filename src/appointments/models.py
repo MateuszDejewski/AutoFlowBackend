@@ -43,3 +43,24 @@ class Appointment(Base):
     vehicle: Mapped["Vehicle"] = relationship()
     station: Mapped["Workstation"] = relationship()
     order: Mapped["ServiceOrder | None"] = relationship(back_populates="appointment")
+
+    #Denormalized read-only fields for API clients (relationships must be eager-loaded, see appointments.service.appointment_details_query)
+    @property
+    def customer_name(self) -> str:
+        return f"{self.customer.first_name} {self.customer.last_name}"
+
+    @property
+    def customer_phone(self) -> str:
+        return self.customer.phone
+
+    @property
+    def vehicle_name(self) -> str:
+        return f"{self.vehicle.brand} {self.vehicle.model}"
+
+    @property
+    def registration_number(self) -> str:
+        return self.vehicle.registration_number
+
+    @property
+    def station_name(self) -> str:
+        return self.station.name

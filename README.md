@@ -217,12 +217,13 @@ All tables use `UUID` primary keys, UTC timezone-aware timestamps (`DateTime(tim
 | `POST` | `/api/v1/auth/login/customer` | Public | Authenticate customer and overwrite `push_token` if supplied. |
 | `POST` | `/api/v1/auth/login/staff` | Public | Authenticate employee (`ADMIN`, `MANAGER`, `MECHANIC`). |
 | `POST` | `/api/v1/auth/refresh` | Public | Exchange a valid refresh token for new access and refresh tokens. |
+| `GET` | `/api/v1/auth/me` | Any authenticated | Profile of the logged-in account (customer or employee) with its role. |
 
 ### Admin Account Management (`src/users/router.py` — `/api/v1/admin`)
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
 | `POST` | `/api/v1/admin/employees` | `ADMIN` | Create a new employee account. |
-| `GET` | `/api/v1/admin/employees` | `ADMIN` | List all employee accounts. |
+| `GET` | `/api/v1/admin/employees` | `ADMIN`, `MANAGER` | List employee accounts. Optional filters: `role` (e.g. `MECHANIC`), `is_active`. |
 | `PATCH` | `/api/v1/admin/employees/{user_id}` | `ADMIN` | Update employee profile, role, or active status (self-demotion/deactivation blocked). |
 | `DELETE` | `/api/v1/admin/employees/{user_id}` | `ADMIN` | Delete employee if not linked to historical records (self-deletion blocked). |
 | `PATCH` | `/api/v1/admin/employees/{user_id}/status` | `ADMIN` | Activate or deactivate an employee account. |

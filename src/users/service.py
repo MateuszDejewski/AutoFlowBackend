@@ -32,8 +32,14 @@ async def create_employee(db: AsyncSession, payload: EmployeeCreateRequest) -> U
 
     return user
 
-async def list_employees(db: AsyncSession) -> list[User]:
-    result = await db.scalars(select(User).order_by(User.last_name, User.first_name))
+async def list_employees(db: AsyncSession, role: UserRole | None = None, is_active: bool | None = None) -> list[User]:
+    stmt = select(User)
+    if role is not None:
+        stmt = stmt.where(User.role == role)
+    if is_active is not None:
+        stmt = stmt.where(User.is_active == is_active)
+
+    result = await db.scalars(stmt.order_by(User.last_name, User.first_name))
 
     return list(result.all())
 

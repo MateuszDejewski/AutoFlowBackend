@@ -2,13 +2,14 @@
 
 import uuid
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.dependencies import AuthenticatedActor, require_roles
 from src.core.security import ActorRole
 from src.db.session import get_db
 from src.users import service
+from src.users.models import UserRole
 from src.users.schemas import (
     AccountStatusUpdate,
     CustomerStatusResponse,
@@ -26,9 +27,10 @@ async def create_employee(payload: EmployeeCreateRequest, db: AsyncSession = Dep
 
     return EmployeeResponse.model_validate(user)
 
-@router.get("/employees", response_model=list[EmployeeResponse], dependencies=[admin_only])
-async def list_employees(db: AsyncSession = Depends(get_db)) -> list[EmployeeResponse]:
-    users = await service.list_employees(db)
+#Read access for managers too - they need the mechanic list to assign service orders
+@router.get("/employees", response_model=list[EmployeeResponse], dependencies=[Depends(require_roles(ActorRole.ADMIN, ActorRole.MANAGER))])
+async def list_employees(role: UserRole | None = Query(default=None), is_active: bool | None = Query(default=None), db: AsyncSession = Depends(get_db)) -> list[EmployeeResponse]:
+    users = await service.list_employees(db, role=role, is_active=is_active)
 
     return [EmployeeResponse.model_validate(u) for u in users]
 

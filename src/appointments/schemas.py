@@ -44,6 +44,13 @@ class AppointmentResponse(BaseModel):
     start_time: datetime.datetime
     end_time: datetime.datetime
 
+    #Denormalized display fields (read-only)
+    customer_name: str
+    customer_phone: str
+    vehicle_name: str
+    registration_number: str
+    station_name: str
+
     model_config = {"from_attributes": True}
 
 class WorkstationSlotSummary(BaseModel):

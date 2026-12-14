@@ -24,9 +24,22 @@ from src.auth.dependencies import AuthenticatedActor
 from src.core.config import settings
 from src.core.security import ActorRole
 from src.orders.models import OrderStatus, ServiceOrder
+from src.orders.service import order_details_query
 from src.users.models import User, UserRole
 from src.vehicles.models import Vehicle
 from src.workstations.models import Workstation
+
+def appointment_details_query():
+    #Eager-loads relationships needed by AppointmentResponse display fields
+    return select(Appointment).options(
+        selectinload(Appointment.customer),
+        selectinload(Appointment.vehicle),
+        selectinload(Appointment.station),
+    )
+
+async def _load_appointment(db: AsyncSession, appointment_id: uuid.UUID) -> Appointment | None:
+    #populate_existing refreshes relationships of objects already in the session (e.g. after station_id changed)
+    return await db.scalar(appointment_details_query().where(Appointment.id == appointment_id).execution_options(populate_existing=True))
 
 def _ensure_aware(dt: datetime.datetime) -> datetime.datetime:
     if dt.tzinfo is None:
@@ -138,12 +151,11 @@ async def create_appointment(db: AsyncSession, customer_id: uuid.UUID, payload: 
     )
     db.add(appointment)
     await db.commit()
-    await db.refresh(appointment)
 
-    return appointment
+    return await _load_appointment(db, appointment.id)
 
 async def list_appointments(db: AsyncSession, actor: AuthenticatedActor, target_date: datetime.date | None = None, status_filter: AppointmentStatus | None = None, station_id: uuid.UUID | None = None) -> list[Appointment]:
-    stmt = select(Appointment)
+    stmt = appointment_details_query()
 
     if actor.role == ActorRole.CUSTOMER:
         stmt = stmt.where(Appointment.customer_id == actor.id)
@@ -164,7 +176,7 @@ async def list_appointments(db: AsyncSession, actor: AuthenticatedActor, target_
     return list(result.all())
 
 async def get_appointment(db: AsyncSession, appointment_id: uuid.UUID, actor: AuthenticatedActor) -> Appointment:
-    appointment = await db.get(Appointment, appointment_id)
+    appointment = await _load_appointment(db, appointment_id)
     if appointment is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Appointment not found.")
 
@@ -188,9 +200,8 @@ async def cancel_customer_appointment(db: AsyncSession, appointment_id: uuid.UUI
 
     appointment.status = AppointmentStatus.CANCELLED
     await db.commit()
-    await db.refresh(appointment)
 
-    return appointment
+    return await _load_appointment(db, appointment.id)
 
 async def update_appointment(db: AsyncSession, appointment_id: uuid.UUID, payload: AppointmentUpdateRequest) -> Appointment:
     appointment = await db.get(Appointment, appointment_id)
@@ -230,9 +241,8 @@ async def update_appointment(db: AsyncSession, appointment_id: uuid.UUID, payloa
         appointment.description = payload.description.strip() if payload.description else None
 
     await db.commit()
-    await db.refresh(appointment)
 
-    return appointment
+    return await _load_appointment(db, appointment.id)
 
 async def delete_appointment(db: AsyncSession, appointment_id: uuid.UUID) -> None:
     appointment = await db.get(Appointment, appointment_id)
@@ -348,7 +358,7 @@ async def create_order_from_appointment(db: AsyncSession, appointment_id: uuid.U
 
     await db.commit()
 
-    created_order = await db.scalar(select(ServiceOrder).options(selectinload(ServiceOrder.photos)).where(ServiceOrder.id == order.id))
+    created_order = await db.scalar(order_details_query().where(ServiceOrder.id == order.id).execution_options(populate_existing=True))
     assert created_order is not None
 
     return created_order
