@@ -124,6 +124,10 @@ docker compose exec api alembic upgrade head
 
 # Seed the initial ADMIN account (idempotent)
 docker compose exec api python -m src.db.seed
+
+# (Optional, dev/test only) also load demo data: customers, mechanics, vehicles, appointments,
+# orders, parts, estimates, payments... Logins/passwords are written to example_accounts_credentials.json
+docker compose exec api python -m src.db.seed --demo
 ```
 
 ### Step 3: Access the API
